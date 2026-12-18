@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>WT Timing Manager</title>
+  <meta name="description" content="Minutage de l'étude de La Tour de Garde : préparation, direct et bilan.">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f7f7f7">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0d0d0d">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #f7f7f7; }
+    @media (prefers-color-scheme: dark) { html, body { background: #0d0d0d; } }
+    iframe { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; display: block; }
+    /* Écran d'attente sous le cadre : visible tant que l'app ne s'est pas dessinée par-dessus. */
+    .splash { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 16px;
+      font: 500 15px/1.4 system-ui, sans-serif; color: #666666; }
+    .splash img { border-radius: 22px; animation: pulse 1.6s ease-in-out infinite; }
+    @keyframes pulse { 50% { opacity: .55; transform: scale(.96); } }
+    @media (prefers-color-scheme: dark) { .splash { color: #999999; } }
+    /* Aide : par-dessus le cadre quand l'app ne s'est pas signalée (réseau, Google indisponible). */
+    .help { position: fixed; inset: 0; z-index: 2; display: grid; place-content: center; padding: 24px;
+      background: #f7f7f7; color: #252525; font: 400 15px/1.5 system-ui, sans-serif;
+      opacity: 0; visibility: hidden; transition: opacity .25s ease, visibility 0s linear .25s; }
+    .help.on { opacity: 1; visibility: visible; transition: opacity .25s ease; }
+    .help-box { max-width: 360px; display: grid; justify-items: center; gap: 12px; text-align: center; }
+    .help-box img { border-radius: 18px; }
+    .help h1 { margin: 4px 0 0; font-size: 19px; font-weight: 600; }
+    .help p { margin: 0; color: #666666; }
+    .help-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 8px; }
+    .help a, .help button { font: 600 15px/1 system-ui, sans-serif; padding: 12px 18px; border-radius: 999px;
+      border: 1px solid #3377ff; cursor: pointer; text-decoration: none; }
+    .help button { background: #3377ff; color: #fff; }
+    .help a { background: transparent; color: #252525; }
+    @media (prefers-color-scheme: dark) {
+      .help { background: #0d0d0d; color: #ffffff; }
+      .help p { color: #999999; }
+      .help a { color: #ffffff; }
+    }
+    @media (prefers-reduced-motion: reduce) { .splash img { animation: none; } .help, .help.on { transition: none; } }
+  </style>
+</head>
+<body>
+  <div class="splash" aria-hidden="true"><img src="icons/icon-192.png" alt="" width="96" height="96"><p>Ouverture de WT Timing Manager…</p></div>
+  <iframe id="app" title="WT Timing Manager" allow="fullscreen; clipboard-read; clipboard-write; screen-wake-lock; autoplay"></iframe>
+  <div class="help" id="help" role="alertdialog" aria-labelledby="helpTitle" aria-hidden="true">
+    <div class="help-box">
+      <img src="icons/icon-192.png" alt="" width="64" height="64">
+      <h1 id="helpTitle">L'app ne s'ouvre pas</h1>
+      <p>La connexion internet est sans doute coupée, ou Google met du temps à répondre.</p>
+      <div class="help-acts">
+        <button type="button" id="helpRetry">Réessayer</button>
+        <a id="helpOpen" target="_blank" rel="noopener">Ouvrir dans Chrome</a>
+      </div>
+    </div>
+  </div>
+  <script>
+    // Coquille installable : l'app Apps Script (déploiement /exec, accès "Tout le monde") en pleine page. L'app gère
+    // elle-même la connexion (code reçu par mail) : aucune session Google n'est nécessaire.
+    var APP = 'https://script.google.com/macros/s/AKfycbxQcWpf1_sUCdASoGiRWY_7JdVUWAHdQ3GOI4nevX-okKq762731sFBKVzrMiYiR68KzA/exec';
+    var frame = document.getElementById('app');
+    var help = document.getElementById('help');
+    var ready = false;
+    var timers = [];
+
+    function showHelp(on) {
+      help.classList.toggle('on', on);
+      help.setAttribute('aria-hidden', on ? 'false' : 'true');
+    }
+    function check() { if (!ready) showHelp(true); }
+    function load() {
+      ready = false;
+      showHelp(false);
+      timers.forEach(clearTimeout);
+      timers = [setTimeout(check, 45000)]; // filet : même si le cadre ne signale jamais son chargement
+      frame.src = APP + location.search;
+    }
+
+    // Écran allumé pendant le direct : demandé par l'app, tenu ici (la page principale y a toujours droit).
+    var wantWake = false, lock = null;
+    function wake() {
+      if (!wantWake || lock || !('wakeLock' in navigator) || document.visibilityState !== 'visible') return;
+      navigator.wakeLock.request('screen').then(function (l) {
+        lock = l;
+        l.addEventListener('release', function () { lock = null; });
+      }).catch(function () {});
+    }
+    function sleep() { if (lock) { try { lock.release(); } catch (e) {} lock = null; } }
+
+    window.addEventListener('message', function (event) {
+      if (!/\.googleusercontent\.com$|^https:\/\/script\.google\.com$/.test(event.origin)) return;
+      var d = event.data || {};
+      if (d.wtm === 'ready') {
+        ready = true;
+        timers.forEach(clearTimeout);
+        showHelp(false);
+      } else if (d.wtm === 'wake') {
+        wantWake = !!d.on;
+        if (wantWake) wake(); else sleep();
+      }
+    });
+    // Page chargée dans le cadre (l'app ou une page d'erreur) : l'app a quelques secondes pour se signaler.
+    frame.addEventListener('load', function () { if (!ready) timers.push(setTimeout(check, 15000)); });
+
+    document.getElementById('helpOpen').href = APP + location.search;
+    document.getElementById('helpRetry').addEventListener('click', load);
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState !== 'visible') return;
+      if (help.classList.contains('on')) load(); else wake(); // le verrou tombe quand l'écran s'éteint ou qu'on change d'app
+    });
+
+    load();
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+    // Repère pour vérifier que Chrome propose l'installation (aucun effet sur l'app).
+    window.addEventListener('beforeinstallprompt', function () { window.wtmInstallable = true; });
+  </script>
+</body>
+</html>
