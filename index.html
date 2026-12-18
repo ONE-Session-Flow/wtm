@@ -45,7 +45,7 @@
 </head>
 <body>
   <div class="splash" aria-hidden="true"><img src="icons/icon-192.png" alt="" width="96" height="96"><p>Ouverture de WT Timing Manager…</p></div>
-  <iframe id="app" title="WT Timing Manager" allow="fullscreen; clipboard-read; clipboard-write; screen-wake-lock; autoplay"></iframe>
+  <iframe id="app" credentialless title="WT Timing Manager" allow="fullscreen; clipboard-read; clipboard-write; screen-wake-lock; autoplay"></iframe>
   <div class="help" id="help" role="alertdialog" aria-labelledby="helpTitle" aria-hidden="true">
     <div class="help-box">
       <img src="icons/icon-192.png" alt="" width="64" height="64">
@@ -59,7 +59,9 @@
   </div>
   <script>
     // Coquille installable : l'app Apps Script (déploiement /exec, accès "Tout le monde") en pleine page. L'app gère
-    // elle-même la connexion (code reçu par mail) : aucune session Google n'est nécessaire.
+    // elle-même la connexion (code reçu par mail) : le cadre est chargé sans cookies (credentialless), sinon Google
+    // choisit un des comptes du téléphone et peut refuser d'ouvrir l'app. Ce cadre oublie tout à la fermeture : la
+    // coquille garde sa copie locale (clés "wtm:..."), la lui rend au démarrage et reçoit chaque changement.
     var APP = 'https://script.google.com/macros/s/AKfycbxQcWpf1_sUCdASoGiRWY_7JdVUWAHdQ3GOI4nevX-okKq762731sFBKVzrMiYiR68KzA/exec';
     var frame = document.getElementById('app');
     var help = document.getElementById('help');
@@ -76,7 +78,8 @@
       showHelp(false);
       timers.forEach(clearTimeout);
       timers = [setTimeout(check, 45000)]; // filet : même si le cadre ne signale jamais son chargement
-      frame.src = APP + location.search;
+      var p = new URLSearchParams(location.search); p.set('shell', '1');
+      frame.src = APP + '?' + p.toString();
     }
 
     // Écran allumé pendant le direct : demandé par l'app, tenu ici (la page principale y a toujours droit).
@@ -91,9 +94,17 @@
     function sleep() { if (lock) { try { lock.release(); } catch (e) {} lock = null; } }
 
     window.addEventListener('message', function (event) {
-      if (!/\.googleusercontent\.com$|^https:\/\/script\.google\.com$/.test(event.origin)) return;
+      if (!/\.googleusercontent\.com$|^https:\/\/script\.google\.com$|^http:\/\/localhost:\d+$/.test(event.origin)) return;
       var d = event.data || {};
-      if (d.wtm === 'ready') {
+      if (d.wtm === 'hello') { // l'app démarre : sa copie locale
+        var data = {};
+        try { for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k.indexOf('wtm:') === 0) data[k.slice(4)] = localStorage.getItem(k); } } catch (e) {}
+        event.source.postMessage({ wtm: 'store', data: data }, event.origin);
+      } else if (d.wtm === 'set' && typeof d.k === 'string') {
+        try { localStorage.setItem('wtm:' + d.k, String(d.v)); } catch (e) {}
+      } else if (d.wtm === 'del' && typeof d.k === 'string') {
+        try { localStorage.removeItem('wtm:' + d.k); } catch (e) {}
+      } else if (d.wtm === 'ready') {
         ready = true;
         timers.forEach(clearTimeout);
         showHelp(false);
