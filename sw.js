@@ -1,6 +1,6 @@
 // Coquille de l'app installée : la page, le manifeste et les icônes viennent du réseau d'abord, de la copie locale
 // sans réseau. L'app elle-même (Apps Script, autre origine) n'est jamais interceptée.
-const CACHE = 'wtm-shell-v3';
+const CACHE = 'wtm-shell-v4';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png',
   'icons/maskable-192.png', 'icons/maskable-512.png'];
 

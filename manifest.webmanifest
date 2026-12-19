@@ -1,8 +1,8 @@
 {
   "id": "/wtm/",
   "name": "WT Timing Manager",
-  "short_name": "WT Timing",
-  "description": "Minutage de l'étude de La Tour de Garde : préparation, direct et bilan.",
+  "short_name": "Meeting Timing",
+  "description": "Minutage et analyse de la réunion : discours et étude de La Tour de Garde.",
   "lang": "fr",
   "start_url": "./",
   "scope": "./",

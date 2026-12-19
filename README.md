@@ -1,6 +1,6 @@
-# WT Timing Manager (app installable)
+# Meeting Timing Manager (app installable)
 
-Page d'installation de WT Timing Manager sur téléphone : minutage de l'étude de La Tour de Garde. Chrome l'installe
+Page d'installation de Meeting Timing Manager sur téléphone : minutage de l'étude de La Tour de Garde. Chrome l'installe
 comme une application (icône, plein écran) et y affiche l'app, servie par Google Apps Script. On s'y connecte avec
 son adresse e-mail (code reçu par mail), sur invitation seulement.
 
